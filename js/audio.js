@@ -2,8 +2,6 @@
 export class SuitAudio {
   constructor() {
     this.ctx = null;
-    this.breathTimer = 0;
-    this.breathPeriod = 4.4;
     this.started = false;
   }
 
@@ -43,7 +41,8 @@ export class SuitAudio {
     this.breathFilter = ctx.createBiquadFilter(); this.breathFilter.type = 'bandpass';
     this.breathFilter.frequency.value = 900; this.breathFilter.Q.value = 0.9;
     this.breathGain = ctx.createGain(); this.breathGain.gain.value = 0;
-    br.connect(this.breathFilter).connect(this.breathGain).connect(this.muffle); br.start();
+    const near = ctx.createBiquadFilter(); near.type = 'lowpass'; near.frequency.value = 3200;
+    br.connect(this.breathFilter).connect(this.breathGain).connect(near).connect(this.master); br.start();
   }
 
   _noiseBuffer(sec) {
@@ -61,28 +60,24 @@ export class SuitAudio {
   pause() { if (this.ctx && this.ctx.state === 'running') this.ctx.suspend(); }
   resume() { if (this.ctx && this.ctx.state !== 'running') this.ctx.resume(); }
 
-  // phase 0..1 of the breathing cycle drives the envelope; effort 0..1 (walking) makes it heavier
-  breath(dt, effort) {
+  // one breath, scheduled at the start of each cycle by the game (same rhythm as the visor vapour)
+  // effort 0..1: walking/running makes it faster and heavier
+  breathCycle(period, effort) {
     if (!this.ctx || this.ctx.state !== 'running') return;
-    const period = 4.6 - 1.3 * effort;
-    this.breathTimer += dt / period;
-    if (this.breathTimer >= 1) {
-      this.breathTimer -= 1;
-      const t = this.ctx.currentTime, g = this.breathGain.gain, f = this.breathFilter.frequency;
-      const amp = 0.11 + 0.08 * effort, inh = period * 0.36, exh = period * 0.42;
-      g.cancelScheduledValues(t); f.cancelScheduledValues(t);
-      // inhale: brighter, rising
-      g.setValueAtTime(g.value, t);
-      g.linearRampToValueAtTime(amp, t + inh * 0.55);
-      g.linearRampToValueAtTime(0.004, t + inh);
-      f.setValueAtTime(1100, t); f.linearRampToValueAtTime(1500, t + inh);
-      // short pause, then a longer, darker exhale
-      const t2 = t + inh + period * 0.06;
-      g.setValueAtTime(0.004, t2);
-      g.linearRampToValueAtTime(amp * 0.85, t2 + exh * 0.3);
-      g.linearRampToValueAtTime(0.0, t2 + exh);
-      f.setValueAtTime(760, t2); f.linearRampToValueAtTime(480, t2 + exh);
-    }
+    const t = this.ctx.currentTime, g = this.breathGain.gain, f = this.breathFilter.frequency;
+    const amp = 0.26 + 0.16 * effort, inh = period * 0.36, exh = period * 0.42;
+    g.cancelScheduledValues(t); f.cancelScheduledValues(t);
+    // inhale: brighter, rising
+    g.setValueAtTime(Math.max(g.value, 0.0001), t);
+    g.linearRampToValueAtTime(amp * 0.8, t + inh * 0.55);
+    g.linearRampToValueAtTime(0.004, t + inh);
+    f.setValueAtTime(1150, t); f.linearRampToValueAtTime(1600, t + inh);
+    // short pause, then a longer, darker exhale that fogs the visor
+    const t2 = t + inh + period * 0.06;
+    g.setValueAtTime(0.004, t2);
+    g.linearRampToValueAtTime(amp, t2 + exh * 0.3);
+    g.linearRampToValueAtTime(0.0, t2 + exh);
+    f.setValueAtTime(820, t2); f.linearRampToValueAtTime(460, t2 + exh);
   }
 
   // a heavy, dull boot step
