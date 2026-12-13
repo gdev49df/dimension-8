@@ -1,3 +1,11 @@
+@font-face {
+  font-family: 'Kingslay';
+  src: url('fonts/Kingslay-Regular.ttf') format('truetype');
+  font-weight: normal;
+  font-style: normal;
+  font-display: block;
+}
+
 html, body {
   margin: 0;
   height: 100%;
@@ -39,7 +47,7 @@ body.in-menu #view {
   top: max(28px, env(safe-area-inset-top));
   left: max(32px, env(safe-area-inset-left));
   margin: 0;
-  font-family: 'Kingslay', 'Kingslay Regular', 'Kingslay-Regular', Impact, 'Arial Black', sans-serif;
+  font-family: 'Kingslay', Impact, 'Arial Black', sans-serif;
   font-weight: normal;
   font-size: clamp(40px, 7vw, 104px);
   line-height: 1;
